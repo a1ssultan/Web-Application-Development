@@ -48,8 +48,11 @@ def get_ingredients_by_ids(db: Session, ids: list[int]) -> list[Ingredient]:
 
 # Cats
 
-def list_cats(db: Session) -> list[Cat]:
-    return list(db.scalars(select(Cat).options(*CAT_LOAD).order_by(Cat.id)))
+def list_cats(db: Session, allergic_to: int | None = None) -> list[Cat]:
+    stmt = select(Cat).options(*CAT_LOAD).order_by(Cat.id)
+    if allergic_to is not None:
+        stmt = stmt.where(Cat.allergies.any(Ingredient.id == allergic_to))
+    return list(db.scalars(stmt))
 
 
 def get_cat(db: Session, cat_id: int) -> Cat | None:
@@ -58,12 +61,27 @@ def get_cat(db: Session, cat_id: int) -> Cat | None:
 
 # Dishes
 
-def list_dishes(db: Session, category: str | None = None, max_price=None) -> list[Dish]:
+def list_dishes(
+    db: Session,
+    category: str | None = None,
+    max_price=None,
+    ingredient_id: int | None = None,
+    exclude_ingredient_ids: list[int] | None = None,
+    only_available: bool = False,
+) -> list[Dish]:
     stmt = select(Dish).options(*DISH_LOAD).order_by(Dish.id)
     if category:
         stmt = stmt.where(Dish.category == category)
     if max_price is not None:
         stmt = stmt.where(Dish.price <= max_price)
+    if ingredient_id is not None:
+        # dishes that contain this ingredient (EXISTS over dish_ingredients)
+        stmt = stmt.where(Dish.ingredients.any(Ingredient.id == ingredient_id))
+    if exclude_ingredient_ids:
+        # dishes that contain none of these ingredients
+        stmt = stmt.where(~Dish.ingredients.any(Ingredient.id.in_(exclude_ingredient_ids)))
+    if only_available:
+        stmt = stmt.where(Dish.is_available.is_(True))
     return list(db.scalars(stmt))
 
 
@@ -81,12 +99,17 @@ def get_dishes_by_ids(db: Session, ids: list[int]) -> list[Dish]:
 
 # Orders
 
-def list_orders(db: Session, cat_id: int | None = None, status: str | None = None) -> list[Order]:
+def list_orders(
+    db: Session, cat_id: int | None = None, status: str | None = None, dish_id: int | None = None
+) -> list[Order]:
     stmt = select(Order).options(*ORDER_LOAD).order_by(Order.id)
     if cat_id is not None:
         stmt = stmt.where(Order.cat_id == cat_id)
     if status:
         stmt = stmt.where(Order.status == status)
+    if dish_id is not None:
+        # orders that have at least one line with this dish
+        stmt = stmt.where(Order.items.any(OrderItem.dish_id == dish_id))
     return list(db.scalars(stmt))
 
 

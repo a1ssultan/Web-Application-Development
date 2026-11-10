@@ -174,13 +174,13 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/cats/1/orders",
+              "raw": "{{baseUrl}}/cats/{{catId}}/orders",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "cats",
-                "1",
+                "{{catId}}",
                 "orders"
               ]
             }
@@ -691,6 +691,244 @@
       ]
     },
     {
+      "name": "Related data",
+      "item": [
+        {
+          "name": "Get cat allergies",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Returns a list of ingredients\", function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.be.an(\"array\");",
+                  "    body.forEach(i => pm.expect(i).to.have.keys(\"id\", \"name\"));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/cats/{{catId}}/allergies",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cats",
+                "{{catId}}",
+                "allergies"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get dishes the cat can eat",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Only available dishes\", function () {",
+                  "    pm.response.json().forEach(d => pm.expect(d.is_available).to.be.true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/cats/{{catId}}/safe-dishes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cats",
+                "{{catId}}",
+                "safe-dishes"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get dish ingredients",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Contains the ingredient created earlier\", function () {",
+                  "    const id = Number(pm.collectionVariables.get(\"ingredientId\"));",
+                  "    pm.expect(pm.response.json().map(i => i.id)).to.include(id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/dishes/{{dishId}}/ingredients",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dishes",
+                "{{dishId}}",
+                "ingredients"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get dishes of an ingredient",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Contains the dish created earlier\", function () {",
+                  "    const id = Number(pm.collectionVariables.get(\"dishId\"));",
+                  "    pm.expect(pm.response.json().map(d => d.id)).to.include(id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/ingredients/{{ingredientId}}/dishes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ingredients",
+                "{{ingredientId}}",
+                "dishes"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Filter orders by cat and dish",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Contains the order created earlier\", function () {",
+                  "    const id = Number(pm.collectionVariables.get(\"orderId\"));",
+                  "    pm.expect(pm.response.json().map(o => o.id)).to.include(id);",
+                  "});",
+                  "",
+                  "pm.test(\"Every order belongs to the cat and contains the dish\", function () {",
+                  "    const catId = Number(pm.collectionVariables.get(\"catId\"));",
+                  "    const dishId = Number(pm.collectionVariables.get(\"dishId\"));",
+                  "    pm.response.json().forEach(o => {",
+                  "        pm.expect(o.cat.id).to.eql(catId);",
+                  "        pm.expect(o.items.map(i => i.dish.id)).to.include(dishId);",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/orders?cat_id={{catId}}&dish_id={{dishId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "orders"
+              ],
+              "query": [
+                {
+                  "key": "cat_id",
+                  "value": "{{catId}}"
+                },
+                {
+                  "key": "dish_id",
+                  "value": "{{dishId}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get order items",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Contains the ordered dish\", function () {",
+                  "    const id = Number(pm.collectionVariables.get(\"dishId\"));",
+                  "    pm.expect(pm.response.json().map(i => i.dish.id)).to.include(id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/orders/{{orderId}}/items",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "orders",
+                "{{orderId}}",
+                "items"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "Errors",
       "item": [
         {
@@ -779,6 +1017,26 @@
                   "});"
                 ]
               }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Find a dish with one of the cat's allergens: cat -> allergies -> dishes of that ingredient",
+                  "const baseUrl = pm.collectionVariables.get(\"baseUrl\");",
+                  "const catId = pm.collectionVariables.get(\"catId\");",
+                  "pm.sendRequest(`${baseUrl}/cats/${catId}/allergies`, (err, res) => {",
+                  "    const allergy = res.json()[0];",
+                  "    if (!allergy) { throw new Error(`Cat ${catId} has no allergies`); }",
+                  "    pm.sendRequest(`${baseUrl}/ingredients/${allergy.id}/dishes`, (err2, res2) => {",
+                  "        const dish = res2.json()[0];",
+                  "        if (!dish) { throw new Error(`No dish contains ${allergy.name}`); }",
+                  "        pm.collectionVariables.set(\"allergicDishId\", dish.id);",
+                  "    });",
+                  "});"
+                ]
+              }
             }
           ],
           "request": {
@@ -800,7 +1058,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"cat_id\": 2,\n  \"items\": [\n    {\n      \"dish_id\": 1\n    }\n  ]\n}",
+              "raw": "{\n  \"cat_id\": {{catId}},\n  \"items\": [\n    {\n      \"dish_id\": {{allergicDishId}}\n    }\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1001,6 +1259,10 @@
     },
     {
       "key": "orderId",
+      "value": ""
+    },
+    {
+      "key": "allergicDishId",
       "value": ""
     }
   ]

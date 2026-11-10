@@ -4,8 +4,8 @@ from sqlalchemy.orm import Session
 from app import crud
 from app.database import get_db
 from app.models import Order, OrderItem
-from app.routers.common import check_can_eat, conflict, get_cat_or_404, get_order_or_404
-from app.schemas import OrderCreate, OrderResponse, OrderStatus, OrderStatusUpdate
+from app.routers.common import check_can_eat, conflict, get_cat_or_404, get_dish_or_404, get_order_or_404
+from app.schemas import CatResponse, OrderCreate, OrderItemResponse, OrderResponse, OrderStatus, OrderStatusUpdate
 
 router = APIRouter(prefix="/orders", tags=["Orders"])
 
@@ -20,8 +20,17 @@ NEXT_STATUS = {
 
 
 @router.get("", response_model=list[OrderResponse])
-def list_orders(order_status: OrderStatus | None = Query(None, alias="status"), db: Session = Depends(get_db)):
-    return crud.list_orders(db, status=order_status)
+def list_orders(
+    order_status: OrderStatus | None = Query(None, alias="status"),
+    cat_id: int | None = Query(None, gt=0, description="Only orders of this cat"),
+    dish_id: int | None = Query(None, gt=0, description="Only orders that contain this dish"),
+    db: Session = Depends(get_db),
+):
+    if cat_id is not None:
+        get_cat_or_404(db, cat_id)
+    if dish_id is not None:
+        get_dish_or_404(db, dish_id)
+    return crud.list_orders(db, cat_id=cat_id, status=order_status, dish_id=dish_id)
 
 
 @router.post("", response_model=OrderResponse, status_code=status.HTTP_201_CREATED)
@@ -47,6 +56,17 @@ def create_order(data: OrderCreate, db: Session = Depends(get_db)):
 @router.get("/{order_id}", response_model=OrderResponse)
 def get_order(order_id: int, db: Session = Depends(get_db)):
     return get_order_or_404(db, order_id)
+
+
+@router.get("/{order_id}/items", response_model=list[OrderItemResponse])
+def get_order_items(order_id: int, db: Session = Depends(get_db)):
+    return get_order_or_404(db, order_id).items
+
+
+@router.get("/{order_id}/cat", response_model=CatResponse)
+def get_order_cat(order_id: int, db: Session = Depends(get_db)):
+    order = get_order_or_404(db, order_id)
+    return crud.get_cat(db, order.cat_id)
 
 
 @router.patch("/{order_id}/status", response_model=OrderResponse)

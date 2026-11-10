@@ -7,23 +7,31 @@ All requests and responses are JSON. Prices are returned as strings with 2 decim
 
 | Method | URL | Description |
 |--------|-----|-------------|
-| GET | `/cats` | Get all cats |
+| GET | `/cats` | Get all cats (`?allergic_to=`) |
 | POST | `/cats` | Create a cat |
 | GET | `/cats/{id}` | Get a cat |
 | PUT | `/cats/{id}` | Update a cat |
 | DELETE | `/cats/{id}` | Delete a cat |
-| GET | `/cats/{id}/orders` | Get orders of a cat |
-| GET | `/dishes` | Get the menu |
+| GET | `/cats/{id}/orders` | Get orders of a cat (`?status=`) |
+| GET | `/cats/{id}/allergies` | Ingredients the cat is allergic to |
+| GET | `/cats/{id}/safe-dishes` | Available dishes the cat can eat (`?category=`, `?max_price=`) |
+| GET | `/dishes` | Get the menu (`?category=`, `?max_price=`, `?ingredient_id=`, `?without_ingredient_id=`) |
 | POST | `/dishes` | Create a dish |
 | GET | `/dishes/{id}` | Get a dish |
 | PATCH | `/dishes/{id}` | Update a dish |
 | DELETE | `/dishes/{id}` | Delete a dish |
+| GET | `/dishes/{id}/ingredients` | Ingredients of a dish |
+| GET | `/dishes/{id}/orders` | Orders that contain the dish (`?status=`) |
 | GET | `/ingredients` | Get all ingredients |
 | POST | `/ingredients` | Create an ingredient |
 | DELETE | `/ingredients/{id}` | Delete an ingredient |
-| GET | `/orders` | Get all orders |
+| GET | `/ingredients/{id}/dishes` | Dishes that contain the ingredient |
+| GET | `/ingredients/{id}/allergic-cats` | Cats allergic to the ingredient |
+| GET | `/orders` | Get all orders (`?status=`, `?cat_id=`, `?dish_id=`) |
 | POST | `/orders` | Create an order |
 | GET | `/orders/{id}` | Get an order |
+| GET | `/orders/{id}/items` | Lines of an order |
+| GET | `/orders/{id}/cat` | Cat who placed the order |
 | PATCH | `/orders/{id}/status` | Change order status |
 | DELETE | `/orders/{id}` | Delete an order |
 
@@ -35,7 +43,7 @@ All requests and responses are JSON. Prices are returned as strings with 2 decim
 | 201 | Created |
 | 204 | Deleted |
 | 400 | Empty body in PATCH |
-| 404 | Object not found (in URL or by id in body) |
+| 404 | Object not found (in URL, in a filter such as `?cat_id=`, or by id in body) |
 | 409 | Conflict: allergy, dish not available, wrong status change, duplicate name, deleting something that is still used |
 | 422 | Validation error: missing or wrong fields, wrong types, extra fields |
 
@@ -50,6 +58,8 @@ Error format:
 ## Cats
 
 ### GET /cats
+
+Query params (optional): `allergic_to` - ingredient id, only cats allergic to it. Errors: `404` ingredient not found.
 
 Response `200`:
 
@@ -106,7 +116,29 @@ Response `204`. Errors: `404`, `409` if the cat has orders.
 
 ### GET /cats/{id}/orders
 
+Query params (optional): `status`.
+
 Response `200`: list of orders of this cat (format as in GET /orders). Errors: `404`.
+
+### GET /cats/{id}/allergies
+
+Response `200`: list of ingredients the cat is allergic to.
+
+```json
+[{ "id": 6, "name": "Cream" }, { "id": 5, "name": "Mozzarella" }]
+```
+
+Errors: `404`.
+
+### GET /cats/{id}/safe-dishes
+
+Dishes the cat can order right now: `is_available = true` and none of the cat's allergens inside.
+
+Query params (optional): `category`, `max_price`.
+
+Example: `GET /cats/{id}/safe-dishes?category=pizza&max_price=3000` - pizzas up to 3000 that this cat can eat.
+
+Response `200`: list of dishes (format as in GET /dishes). Errors: `404`.
 
 ---
 
@@ -118,8 +150,12 @@ Query params (optional):
 
 - `category` - `pizza`, `snack`, `drink` or `dessert`
 - `max_price` - number
+- `ingredient_id` - only dishes that contain this ingredient
+- `without_ingredient_id` - only dishes without this ingredient
 
-Example: `GET /dishes?category=pizza&max_price=3000`
+Examples: `GET /dishes?category=pizza&max_price=3000`, `GET /dishes?category=pizza&without_ingredient_id=5`
+
+Errors: `404` if the ingredient in a filter does not exist.
 
 Response `200`:
 
@@ -179,6 +215,16 @@ Response `200`: updated dish. Errors: `400` empty body, `404`, `409`, `422`.
 
 Response `204`. Errors: `404`, `409` if the dish was already ordered (use `"is_available": false` instead).
 
+### GET /dishes/{id}/ingredients
+
+Response `200`: list of ingredients of the dish. Errors: `404`.
+
+### GET /dishes/{id}/orders
+
+Query params (optional): `status`.
+
+Response `200`: orders that contain this dish (format as in GET /orders). Errors: `404`.
+
 ---
 
 ## Ingredients
@@ -205,13 +251,29 @@ Response `201`: `{ "id": 10, "name": "Anchovy" }`. Errors: `409` already exists,
 
 Response `204`. Errors: `404`, `409` if the ingredient is used in a dish.
 
+### GET /ingredients/{id}/dishes
+
+Response `200`: dishes that contain this ingredient (format as in GET /dishes). Errors: `404`.
+
+### GET /ingredients/{id}/allergic-cats
+
+Response `200`: cats allergic to this ingredient (format as in GET /cats). Errors: `404`.
+
 ---
 
 ## Orders
 
 ### GET /orders
 
-Query params (optional): `status` - `pending`, `cooking`, `delivering`, `delivered`, `cancelled`.
+Query params (optional, they work together):
+
+- `status` - `pending`, `cooking`, `delivering`, `delivered`, `cancelled`
+- `cat_id` - only orders of this cat
+- `dish_id` - only orders that contain this dish
+
+Example: `GET /orders?cat_id=1&status=delivered`
+
+Errors: `404` if the cat or dish in a filter does not exist.
 
 Response `200`:
 
@@ -263,6 +325,22 @@ Errors:
 ### GET /orders/{id}
 
 Response `200`: one order. Errors: `404`.
+
+### GET /orders/{id}/items
+
+Response `200`:
+
+```json
+[
+  { "id": 1, "dish": { "id": 1, "name": "Tuna Margherita" }, "quantity": 1, "unit_price": "2500.00", "subtotal": "2500.00" }
+]
+```
+
+Errors: `404`.
+
+### GET /orders/{id}/cat
+
+Response `200`: the cat who placed the order (format as in GET /cats). Errors: `404`.
 
 ### PATCH /orders/{id}/status
 
