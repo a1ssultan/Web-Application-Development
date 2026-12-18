@@ -1,0 +1,8 @@
+line-length = 110
+
+[lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[lint.isort]
+# The local "alembic" folder has the same name as the library
+known-third-party = ["alembic"]

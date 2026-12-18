@@ -1,0 +1,30 @@
+# Backend tests on a real, disposable PostgreSQL (kept in memory, no published ports):
+#   docker compose -f compose.test.yaml run --rm --build tests
+#   docker compose -f compose.test.yaml down
+name: lockerhub-test
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: lockerhub_test
+      POSTGRES_USER: lockerhub
+      # No password needed: this database is reachable only by the test container
+      POSTGRES_HOST_AUTH_METHOD: trust
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U lockerhub -d lockerhub_test"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+  tests:
+    build:
+      context: ./backend
+      target: test
+    environment:
+      DATABASE_URL: postgresql+psycopg2://lockerhub@db:5432/lockerhub_test
+    depends_on:
+      db:
+        condition: service_healthy
